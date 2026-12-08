@@ -164,11 +164,9 @@ function MapExplorerView({ data }) {
           style: styleRef.current,
           center: [longitude, latitude],
           zoom,
+          // Use MapLibre's built-in world bounds. In v4, explicit -180/+180
+          // bounds wrap to the same meridian and force the camera to max zoom.
           renderWorldCopies: false,
-          maxBounds: [
-            [-180, -85.051129],
-            [180, 85.051129],
-          ],
           trackResize: false,
         })
         mapRef.current = map
