@@ -6,9 +6,13 @@ import { OVERPASS_ENDPOINT, buildSportsQuery, normalizeSportsFields } from '@/li
 
 export default async function handler(req, res) {
   const bbox = req.query.bbox // "south,west,north,east"
+  // Bound queueing, network transfer, and JSON parsing to one request budget.
+  const controller = new AbortController()
+  const timeoutId = setTimeout(() => controller.abort(), 12000)
   try {
     const upstream = await fetch(OVERPASS_ENDPOINT, {
       method: 'POST',
+      signal: controller.signal,
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
         // Overpass requires a descriptive User-Agent or returns 406.
@@ -19,11 +23,21 @@ export default async function handler(req, res) {
     })
     if (!upstream.ok) throw new Error('overpass ' + upstream.status)
     const json = await upstream.json()
+    // Overpass can return HTTP 200 with a runtime error or partial results.
+    if (json && json.remark) throw new Error('overpass: ' + json.remark)
+    if (!json || !Array.isArray(json.elements)) throw new Error('overpass invalid response')
     const normalized = normalizeSportsFields(json)
     res.setHeader('Cache-Control', 's-maxage=86400, stale-while-revalidate=604800')
     res.status(200).json(normalized)
   } catch (e) {
     // Signal failure with empty points so the client keeps the fixture.
-    res.status(200).json({ error: String(e.message || e), points: [] })
+    res.setHeader('Cache-Control', 'no-store')
+    res.status(200).json({
+      error: controller.signal.aborted ? 'overpass request timed out' : String(e.message || e),
+      points: [],
+    })
+  } finally {
+    clearTimeout(timeoutId)
   }
 }
+

@@ -1,0 +1,39 @@
+name: Map verification
+
+on:
+  pull_request:
+    paths:
+      - 'components/MapExplorer.js'
+      - 'lib/map/**'
+      - 'pages/api/map/**'
+      - 'public/vendor/maplibre/**'
+      - 'scripts/map-*.test.*'
+      - 'scripts/verify-map-assets.cjs'
+      - 'next.config.js'
+      - '.github/workflows/map-verification.yml'
+  push:
+    paths:
+      - 'components/MapExplorer.js'
+      - 'lib/map/**'
+      - 'pages/api/map/**'
+      - 'public/vendor/maplibre/**'
+      - 'scripts/map-*.test.*'
+      - 'scripts/verify-map-assets.cjs'
+      - 'next.config.js'
+      - '.github/workflows/map-verification.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify-map:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test scripts/map-runtime.test.mjs
+      - run: node scripts/verify-map-assets.cjs .
+      - if: ${{ hashFiles('scripts/map-overpass.test.cjs') != '' }}
+        run: node scripts/map-overpass.test.cjs
