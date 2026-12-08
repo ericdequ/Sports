@@ -60,7 +60,7 @@ async function emittedPolicies(repo) {
   const configPath = path.join(repo, 'next.config.js')
   const localRequire = createRequire(configPath)
   const stubbed = []
-  const module = { exports: {} }
+  const configModule = { exports: {} }
   const configRequire = (id) => {
     try {
       return localRequire(id)
@@ -74,8 +74,8 @@ async function emittedPolicies(repo) {
   vm.runInNewContext(
     fs.readFileSync(configPath, 'utf8'),
     {
-      module,
-      exports: module.exports,
+      module: configModule,
+      exports: configModule.exports,
       require: configRequire,
       process: { env: { NODE_ENV: 'production', ANALYZE: 'false' } },
       __filename: configPath,
@@ -83,7 +83,7 @@ async function emittedPolicies(repo) {
     },
     { filename: configPath, timeout: 5000 }
   )
-  const config = module.exports
+  const config = configModule.exports
   assert.equal(typeof config.headers, 'function', 'next.config.js must emit security headers')
   const blocks = await config.headers()
   const applicable = blocks.filter((block) =>

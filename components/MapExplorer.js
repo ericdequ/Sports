@@ -80,6 +80,7 @@ function MapExplorerView({ data }) {
   const appliedStyleRef = useRef(null)
   const searchRef = useRef(null)
   const markersRef = useRef(new Map())
+  const popupKeyRef = useRef(null)
   const lineIdsRef = useRef(new Set())
   const [ready, setReady] = useState(false)
   const [error, setError] = useState(null)
@@ -265,7 +266,14 @@ function MapExplorerView({ data }) {
       markers.set(point.__key, marker)
     }
     markersRef.current = markers
+    const reopened = markers.get(popupKeyRef.current)
+    if (reopened) reopened.togglePopup()
+    popupKeyRef.current = null
     return () => {
+      // A viewport refresh replaces markers. Carry only a currently open
+      // popup across that replacement; user-closed or missing points stay closed.
+      popupKeyRef.current =
+        [...markers.entries()].find(([, marker]) => marker.getPopup()?.isOpen())?.[0] || null
       for (const marker of markers.values()) marker.remove()
       if (markersRef.current === markers) markersRef.current = new Map()
     }
@@ -353,12 +361,13 @@ function MapExplorerView({ data }) {
         className="relative w-full overflow-hidden rounded-xl border border-gray-200 dark:border-gray-700"
         style={{ height: '65vh', minHeight: 380 }}
       >
-        {/* MapLibre exclusively owns this empty host. React owns sibling overlays. */}
+        {/* MapLibre owns this empty host. Inline sizing beats the late SDK
+            .maplibregl-map position:relative rule that overrides Tailwind. */}
         <div
           ref={containerRef}
           role="region"
           aria-label={meta.title || 'Interactive map'}
-          className="absolute inset-0"
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
         />
         {(!ready || error) && (
           <div className="absolute inset-0 flex items-center justify-center bg-gray-100/95 p-6 text-center dark:bg-gray-900/95">
