@@ -4,6 +4,7 @@ import { loadMapLibre, watchMap } from '@/lib/map/runtime'
 import {
   createViewportLoader,
   normalizeMapData,
+  pointCategoryIds,
   safePointUrl,
   syncLineOverlays,
   validCoordinates,
@@ -98,7 +99,7 @@ function MapExplorerView({ data }) {
     [categories]
   )
   const visiblePoints = useMemo(
-    () => points.filter((point) => !disabled.has(point.category)),
+    () => points.filter((point) => pointCategoryIds(point).some((id) => !disabled.has(id))),
     [points, disabled]
   )
 
@@ -137,11 +138,11 @@ function MapExplorerView({ data }) {
         setDataError(true)
       },
     })
-    const search = () => {
+    const search = (reload = false) => {
       clearTimeout(debounce)
       if (disposed || !endpoint || !map) return
       try {
-        void loader.load(viewportUrl(endpoint, map.getBounds(), window.location.origin))
+        void loader.load(viewportUrl(endpoint, map.getBounds(), window.location.origin), { reload })
       } catch {
         loader.cancel()
         setLive(null)
@@ -154,6 +155,11 @@ function MapExplorerView({ data }) {
       clearTimeout(debounce)
       debounce = setTimeout(search, 350)
     }
+    const resumed = () => {
+      if (document.visibilityState === 'visible' && requestedInitialData) search()
+    }
+    document.addEventListener('visibilitychange', resumed)
+    window.addEventListener('pageshow', resumed)
     loadMapLibre()
       .then((sdk) => {
         if (disposed || !containerRef.current) return
@@ -198,6 +204,8 @@ function MapExplorerView({ data }) {
     return () => {
       disposed = true
       clearTimeout(debounce)
+      document.removeEventListener('visibilitychange', resumed)
+      window.removeEventListener('pageshow', resumed)
       loader.destroy()
       lifecycle?.destroy()
       for (const marker of markersRef.current.values()) marker.remove()
@@ -239,7 +247,8 @@ function MapExplorerView({ data }) {
     if (!map || !sdk || !ready) return
     const markers = new Map()
     for (const point of visiblePoints) {
-      const category = categoryMap.get(point.category) || {}
+      const category =
+        categoryMap.get(pointCategoryIds(point).find((id) => !disabled.has(id))) || {}
       const button = document.createElement('button')
       button.type = 'button'
       button.setAttribute('aria-label', point.title || 'Open location')
@@ -275,7 +284,7 @@ function MapExplorerView({ data }) {
       for (const marker of markers.values()) marker.remove()
       if (markersRef.current === markers) markersRef.current = new Map()
     }
-  }, [ready, attempt, visiblePoints, categoryMap])
+  }, [ready, attempt, visiblePoints, categoryMap, disabled])
 
   const retryMap = () => {
     setError(null)
@@ -344,7 +353,7 @@ function MapExplorerView({ data }) {
           <button
             type="button"
             disabled={!ready || !!error || source === 'loading'}
-            onClick={() => searchRef.current?.()}
+            onClick={() => searchRef.current?.(true)}
             className="rounded-lg border border-gray-300 px-3 py-2 font-medium disabled:opacity-50 dark:border-gray-600"
           >
             {source === 'loading'
@@ -400,7 +409,8 @@ function MapExplorerView({ data }) {
       )}
       <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {visiblePoints.map((point) => {
-          const category = categoryMap.get(point.category) || {}
+          const category =
+            categoryMap.get(pointCategoryIds(point).find((id) => !disabled.has(id))) || {}
           const href = safePointUrl(point.url)
           return (
             <article

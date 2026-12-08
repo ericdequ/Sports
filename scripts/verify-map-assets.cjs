@@ -95,7 +95,7 @@ async function emittedPolicies(repo) {
       .map((header) => header.value)
   )
   assert(policies.length > 0, 'No enforcing CSP header found for /map')
-  return { policies, stubbed }
+  return { policies, stubbed, blocks }
 }
 
 function mapSources(repo) {
@@ -140,7 +140,16 @@ async function verify(repo) {
   lib.setWorkerUrl(`${PUBLIC_PATH}/maplibre-gl-csp-worker.js`)
   assert.equal(lib.getWorkerUrl(), `${PUBLIC_PATH}/maplibre-gl-csp-worker.js`)
 
-  const { policies, stubbed } = await emittedPolicies(repo)
+  const { policies, stubbed, blocks } = await emittedPolicies(repo)
+  for (const file of ['maplibre-gl-csp.js', 'maplibre-gl-csp-worker.js', 'maplibre-gl.css']) {
+    const rule = blocks.find((block) => block.source === `${PUBLIC_PATH}/${file}`)
+    assert(rule, `${file}: missing version-specific browser caching rule`)
+    assert.equal(
+      rule.headers.find((header) => header.key.toLowerCase() === 'cache-control')?.value,
+      'public, max-age=31536000, immutable',
+      `${file}: pinned assets must avoid repeated browser downloads and revalidation`
+    )
+  }
   const effective = policies.map((value) => {
     const policy = parsePolicy(value)
     return Object.fromEntries(
@@ -168,6 +177,7 @@ async function verify(repo) {
     checksumFiles: 4,
     workerApiVerified: true,
     mapSourceWiringChecked: true,
+    immutableAssetHeadersVerified: true,
     effectiveDirectives: effective,
     optionalModulesStubbed: stubbed,
     browserRenderingVerified: false,
