@@ -32,7 +32,7 @@ async function check(route, scenario) {
   const filename = path.join(root, 'pages/api/map', route.file)
   const source = fs
     .readFileSync(filename, 'utf8')
-    .replace(/^import .* from .*\n/gm, '')
+    .replace(/^import\s+[\s\S]*?\s+from\s+['"][^'"]+['"];?\s*$/gm, '')
     .replace('export default async function handler', 'async function handler')
   let timer,
     timerCleared = false,
@@ -129,7 +129,7 @@ async function check(route, scenario) {
   assert.equal(normalized, success, 'only valid successful data may be normalized/cached')
   assert.equal(
     response.headers['Cache-Control'],
-    success ? 's-maxage=86400, stale-while-revalidate=604800' : 'no-store'
+    success ? 'public, max-age=60, s-maxage=86400, stale-while-revalidate=604800' : 'no-store'
   )
   assert.equal('error' in response.payload, !success)
   assert.equal(response.payload.points.length, scenario === 'success' ? 1 : 0)

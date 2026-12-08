@@ -89,6 +89,12 @@ module.exports = withBundleAnalyzer({
         source: '/(.*)',
         headers: securityHeaders,
       },
+      // These exact upstream bytes are pinned and verified; change the version
+      // path when upgrading so browsers can safely reuse them for a year.
+      ...['maplibre-gl-csp.js', 'maplibre-gl-csp-worker.js', 'maplibre-gl.css'].map((file) => ({
+        source: `/vendor/maplibre/4.7.1/${file}`,
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+      })),
     ]
   },
   webpack: (config, { dev, isServer }) => {

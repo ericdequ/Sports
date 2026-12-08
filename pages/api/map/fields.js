@@ -27,7 +27,10 @@ export default async function handler(req, res) {
     if (json && json.remark) throw new Error('overpass: ' + json.remark)
     if (!json || !Array.isArray(json.elements)) throw new Error('overpass invalid response')
     const normalized = normalizeSportsFields(json)
-    res.setHeader('Cache-Control', 's-maxage=86400, stale-while-revalidate=604800')
+    res.setHeader(
+      'Cache-Control',
+      'public, max-age=60, s-maxage=86400, stale-while-revalidate=604800'
+    )
     res.status(200).json(normalized)
   } catch (e) {
     // Signal failure with empty points so the client keeps the fixture.
@@ -40,4 +43,3 @@ export default async function handler(req, res) {
     clearTimeout(timeoutId)
   }
 }
-

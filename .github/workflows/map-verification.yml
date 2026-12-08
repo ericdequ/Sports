@@ -6,24 +6,47 @@ on:
       - 'components/MapExplorer.js'
       - 'lib/map/**'
       - 'pages/api/map/**'
+      - 'data/mapData.js'
+      - 'pages/map.*'
       - 'public/vendor/maplibre/**'
-      - 'scripts/map-*.test.*'
+      - 'scripts/map-*'
       - 'scripts/verify-map-assets.cjs'
       - 'next.config.js'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'package-lock.json'
+      - 'npm-shrinkwrap.json'
+      - 'yarn.lock'
+      - 'bun.lock'
+      - 'bun.lockb'
       - '.github/workflows/map-verification.yml'
   push:
+    branches: [main, master]
     paths:
       - 'components/MapExplorer.js'
       - 'lib/map/**'
       - 'pages/api/map/**'
+      - 'data/mapData.js'
+      - 'pages/map.*'
       - 'public/vendor/maplibre/**'
-      - 'scripts/map-*.test.*'
+      - 'scripts/map-*'
       - 'scripts/verify-map-assets.cjs'
       - 'next.config.js'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'package-lock.json'
+      - 'npm-shrinkwrap.json'
+      - 'yarn.lock'
+      - 'bun.lock'
+      - 'bun.lockb'
       - '.github/workflows/map-verification.yml'
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify-map:
@@ -35,5 +58,11 @@ jobs:
           node-version: 24
       - run: node --test scripts/map-runtime.test.mjs
       - run: node scripts/verify-map-assets.cjs .
+      - if: ${{ hashFiles('scripts/map-live-api.test.cjs') != '' }}
+        run: node scripts/map-live-api.test.cjs
       - if: ${{ hashFiles('scripts/map-overpass.test.cjs') != '' }}
         run: node scripts/map-overpass.test.cjs
+      - if: ${{ hashFiles('scripts/map-sports.test.cjs') != '' }}
+        run: node --test scripts/map-sports.test.cjs
+      - if: ${{ hashFiles('scripts/map-sports.test.mjs') != '' }}
+        run: node --test scripts/map-sports.test.mjs

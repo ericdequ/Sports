@@ -240,7 +240,7 @@ test('viewport queries are same-origin and bound legal coordinates without losin
     'https://example.com'
   )
   assert.equal(url.searchParams.get('type'), 'all')
-  assert.equal(url.searchParams.get('bbox'), '-90.0000,-180.0000,0.0000,0.0000')
+  assert.equal(url.searchParams.get('bbox'), '-90.000000,-180.000000,0.000000,0.000000')
   assert.throws(
     () => data.viewportUrl('https://other.example/api', bounds, 'https://example.com'),
     /same-origin/
@@ -249,6 +249,139 @@ test('viewport queries are same-origin and bound legal coordinates without losin
     () => data.viewportUrl('/api/map', { ...bounds, getEast: () => NaN }, 'https://example.com'),
     /invalid/
   )
+})
+
+test('nearby views share a cache key while outward bounds retain the entire viewport', () => {
+  const makeBounds = ([south, west, north, east]) => ({
+    getSouth: () => south,
+    getWest: () => west,
+    getNorth: () => north,
+    getEast: () => east,
+  })
+  const area = [29.601231, -82.301231, 29.701231, -82.201231]
+  const query = (coordinates) =>
+    data.viewportUrl('/api/map', makeBounds(coordinates), 'https://example.com')
+  assert.equal(query(area), query(area.map((value) => value + 0.00001)))
+  for (const viewport of [area, [29.601231, -82.301231, 29.601631, -82.300831]]) {
+    const box = new URL(query(viewport), 'https://example.com').searchParams
+      .get('bbox')
+      .split(',')
+      .map(Number)
+    const allowedExpansion = Math.min(0.01, (viewport[2] - viewport[0]) / 8) + 0.000001
+    box.forEach((value, index) => {
+      assert.ok(index < 2 ? value <= viewport[index] : value >= viewport[index])
+      assert.ok(Math.abs(value - viewport[index]) <= allowedExpansion)
+    })
+  }
+})
+
+test('one multi-sport place belongs to either enabled category without duplicate points', () => {
+  const { points, categories } = data.normalizeMapData({
+    points: [
+      {
+        title: 'Shared court',
+        lat: 0,
+        lng: 0,
+        category: 'basketball',
+        categoryIds: ['basketball', 'tennis', 'tennis'],
+      },
+    ],
+  })
+  assert.equal(points.length, 1)
+  assert.deepEqual(data.pointCategoryIds(points[0]), ['basketball', 'tennis'])
+  assert.deepEqual(
+    categories.map((category) => category.id),
+    ['basketball', 'tennis']
+  )
+  const disabled = new Set(['basketball'])
+  assert.ok(data.pointCategoryIds(points[0]).some((id) => !disabled.has(id)))
+  disabled.add('tennis')
+  assert.ok(!data.pointCategoryIds(points[0]).some((id) => !disabled.has(id)))
+})
+
+test('identical pending searches share one request without aborting each other', async () => {
+  let finish
+  let calls = 0
+  let signal
+  const loader = data.createViewportLoader({
+    fetcher: (_url, options) => {
+      calls++
+      signal = options.signal
+      return new Promise((resolve) => {
+        finish = resolve
+      })
+    },
+    onStart() {},
+    onSuccess() {},
+    onError() {
+      assert.fail('Unexpected error')
+    },
+  })
+  const first = loader.load('/same')
+  assert.equal(loader.load('/same'), first)
+  assert.equal(loader.load('/same', { reload: true }), first)
+  assert.equal(calls, 1)
+  assert.equal(signal.aborted, false)
+  finish(response({ points: [] }))
+  await first
+  loader.destroy()
+})
+
+test('fresh viewport data is reused, expires, and can be manually revalidated', async () => {
+  let clock = 0
+  const requests = []
+  const seen = []
+  const loader = data.createViewportLoader({
+    now: () => clock,
+    fetcher: async (url, options) => {
+      requests.push({ url, cache: options.cache })
+      return response({ points: [], version: requests.length })
+    },
+    onStart() {},
+    onSuccess: (json) => seen.push(json.version),
+    onError() {
+      assert.fail('Unexpected error')
+    },
+  })
+  await loader.load('/area')
+  clock = 59999
+  await loader.load('/area')
+  assert.equal(requests.length, 1)
+  clock = 60000
+  await loader.load('/area')
+  await loader.load('/area', { reload: true })
+  assert.deepEqual(seen, [1, 1, 2, 3])
+  assert.deepEqual(
+    requests.map((request) => request.cache),
+    ['default', 'default', 'no-cache']
+  )
+  loader.destroy()
+})
+
+test('the viewport cache evicts least-recently-used areas and never retains failures', async () => {
+  const requests = []
+  let fail = false
+  const loader = data.createViewportLoader({
+    maxEntries: 2,
+    fetcher: async (url) => {
+      requests.push(url)
+      return response(fail ? { error: 'unavailable', points: [] } : { points: [] })
+    },
+    onStart() {},
+    onSuccess() {},
+    onError() {},
+  })
+  for (const url of ['/a', '/b', '/a', '/c', '/a', '/b']) await loader.load(url)
+  assert.deepEqual(requests, ['/a', '/b', '/c', '/b'])
+  fail = true
+  await loader.load('/b', { reload: true })
+  await loader.load('/b')
+  assert.equal(requests.length, 6)
+  fail = false
+  await loader.load('/b')
+  await loader.load('/b')
+  assert.equal(requests.length, 7, 'successful empty results are cached')
+  loader.destroy()
 })
 
 test('HTTP and JSON errors use fallback, but a successful empty response is live data', async () => {
