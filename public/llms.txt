@@ -1,0 +1,18 @@
+# Sports Tips
+
+> Get informed, get ahead, get winning.
+
+Elevate your game: sports tips and guides.
+
+## Start here
+
+- [Home](https://www.sportstips.org/): the newest articles
+- [All articles](https://www.sportstips.org/blog): every post, newest first
+- [Tags](https://www.sportstips.org/tags): articles grouped by topic
+- [Map](https://www.sportstips.org/map): a visual map of the topics covered and how they connect
+- [About](https://www.sportstips.org/about): who writes this and why
+- [Projects](https://www.sportstips.org/projects): related projects and sites
+
+## Optional
+
+- [Sitemap](https://www.sportstips.org/sitemap.xml): every article URL
