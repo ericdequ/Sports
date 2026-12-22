@@ -128,17 +128,6 @@ export default function Home({ posts }) {
           </Link>
         </motion.div>
       )}
-      {siteMetadata.newsletter.provider !== '' && (
-        <motion.div
-          className="flex items-center justify-center pt-4"
-          initial={false}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.5, duration: 0.5 }}
-        >
-          
-
-        </motion.div>
-      )}
     </>
   )
 }
