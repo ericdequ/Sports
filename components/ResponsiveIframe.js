@@ -1,6 +1,11 @@
 import ExternalContent from './ExternalContent'
 
-export default function ResponsiveIframe({ title = 'Embedded content', src, className = '', ...props }) {
+export default function ResponsiveIframe({
+  title = 'Embedded content',
+  src,
+  className = '',
+  ...props
+}) {
   let url
   try {
     url = new URL(src)

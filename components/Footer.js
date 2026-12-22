@@ -28,7 +28,8 @@ export default function Footer() {
           Your browser remembers your theme on this device until you clear site data. We removed
           automatic analytics tags. Previously stored cookies may remain until they expire or you
           clear them in your browser. Embedded media and comments stay off until you choose to load
-          each item. Unloading stops the display but does not erase data the provider already received.
+          each item. Unloading stops the display but does not erase data the provider already
+          received.
         </p>
       </details>
     </footer>

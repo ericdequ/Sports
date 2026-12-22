@@ -21,9 +21,9 @@ export default function ExternalContent({ provider, label, children }) {
       ) : (
         <>
           <p className="mx-auto mb-3 max-w-lg">
-            Loading {label} shares your IP address and browser details with {provider}.
-            The provider may use cookies or local storage for playback, sign-in or analytics.
-            Your choice applies only to this item.
+            Loading {label} shares your IP address and browser details with {provider}. The provider
+            may use cookies or local storage for playback, sign-in or analytics. Your choice applies
+            only to this item.
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <button type="button" className={button} onClick={() => setChoice('blocked')}>

@@ -41,7 +41,11 @@ const Comments = ({ frontMatter }) => {
   const useGiscus = provider === 'giscus' && hasGiscusConfig
   const useUtterances =
     !useGiscus && (provider === 'giscus' || provider === 'utterances') && hasUtterancesConfig
-  const service = useGiscus ? 'Giscus and GitHub' : useUtterances ? 'Utterances and GitHub' : 'Disqus'
+  const service = useGiscus
+    ? 'Giscus and GitHub'
+    : useUtterances
+    ? 'Utterances and GitHub'
+    : 'Disqus'
   if (!useGiscus && !useUtterances && provider !== 'disqus') return null
 
   return (
