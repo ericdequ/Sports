@@ -90,6 +90,11 @@ const LayoutWrapper = ({ children }) => {
             load each item. Unloading stops the display but does not erase data the provider already
             received.
           </p>
+          <p className="mt-2">
+            <Link className="underline" href="/privacy#cookies">
+              Privacy and cookies
+            </Link>
+          </p>
         </details>
       </div>
     </SectionContainer>
