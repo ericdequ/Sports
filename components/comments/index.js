@@ -1,5 +1,6 @@
 ﻿import siteMetadata from '@/data/siteMetadata'
 import dynamic from 'next/dynamic'
+import ExternalContent from '../ExternalContent'
 
 const UtterancesComponent = dynamic(
   () => {
@@ -37,12 +38,19 @@ const Comments = ({ frontMatter }) => {
     hasValue(utterancesConfig.repo) && hasValue(utterancesConfig.issueTerm)
   const provider = comment.provider
 
+  const useGiscus = provider === 'giscus' && hasGiscusConfig
+  const useUtterances =
+    !useGiscus && (provider === 'giscus' || provider === 'utterances') && hasUtterancesConfig
+  const service = useGiscus ? 'Giscus and GitHub' : useUtterances ? 'Utterances and GitHub' : 'Disqus'
+  if (!useGiscus && !useUtterances && provider !== 'disqus') return null
+
   return (
     <div id="comment">
-      {provider === 'giscus' && hasGiscusConfig && <GiscusComponent />}
-      {((provider === 'giscus' && !hasGiscusConfig && hasUtterancesConfig) ||
-        (provider === 'utterances' && hasUtterancesConfig)) && <UtterancesComponent />}
-      {provider === 'disqus' && <DisqusComponent frontMatter={frontMatter} />}
+      <ExternalContent key={service + ':' + frontMatter?.slug} provider={service} label="comments">
+        {useGiscus && <GiscusComponent />}
+        {useUtterances && <UtterancesComponent />}
+        {provider === 'disqus' && <DisqusComponent frontMatter={frontMatter} />}
+      </ExternalContent>
     </div>
   )
 }

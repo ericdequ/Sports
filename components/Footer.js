@@ -22,6 +22,15 @@ export default function Footer() {
           <Link href="/">{siteMetadata.title}</Link>
         </div>
       </div>
+      <details className="mx-auto mb-6 max-w-xl px-4 text-center text-sm text-gray-700 dark:text-gray-200">
+        <summary className="cursor-pointer underline">Cookies and browser storage</summary>
+        <p className="mt-2">
+          Your browser remembers your theme on this device until you clear site data. We removed
+          automatic analytics tags. Previously stored cookies may remain until they expire or you
+          clear them in your browser. Embedded media and comments stay off until you choose to load
+          each item. Unloading stops the display but does not erase data the provider already received.
+        </p>
+      </details>
     </footer>
   )
 }
