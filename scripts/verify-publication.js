@@ -61,7 +61,34 @@ assert.deepEqual(
   { valid: true, missing: [], unexpected: [], duplicates: [] },
   'Built article routes must match public source exactly'
 )
-const listing = JSON.parse(fs.readFileSync('.next/server/pages/blog.json', 'utf8')).pageProps.posts
+// Next writes the built /blog listing to .next/server/pages/blog.json. From
+// Next 16.3, when a hosting adapter is active (as on Vercel), it writes it to
+// .next/server/route-cache/<kind>/<key>/$/blog.json instead. Read whichever
+// exists, and never choose between several.
+const listingFile = (() => {
+  const pagesFile = '.next/server/pages/blog.json'
+  if (fs.existsSync(pagesFile)) return pagesFile
+  const routeCache = '.next/server/route-cache'
+  const found = fs.existsSync(routeCache)
+    ? fs
+        .readdirSync(routeCache, { recursive: true })
+        .map((file) => `${routeCache}/${String(file).replace(/\\/g, '/')}`)
+        .filter((file) => file.endsWith('/$/blog.json'))
+    : []
+  assert(
+    found.length > 0,
+    `Built /blog listing not found: no ${pagesFile} and no blog.json for /blog under ${routeCache}`
+  )
+  assert.equal(
+    found.length,
+    1,
+    `Expected one built /blog listing under ${routeCache}, found ${found.length}: ${found.join(
+      ', '
+    )}`
+  )
+  return found[0]
+})()
+const listing = JSON.parse(fs.readFileSync(listingFile, 'utf8')).pageProps.posts
 assert(Array.isArray(listing), 'Expected the built /blog listing')
 assert.deepEqual(
   compareUrlInventory(
