@@ -5,7 +5,7 @@ tags: ['AI Factories', 'Sports Merch', 'Fan Economy', 'Custom Cleats', 'Sustaina
 draft: false
 summary: 'From custom cleats to clean-energy stadiums, were entering a new era of fan-powered sports economics. With AI factories enabling hyper-personalized gear, fans are evolving into designers, resellers, and freelance marketers—transforming the landscape of athlete branding and community-driven infrastructure.'
 
-images: ['https://www.sportstips.org/articleimage/laxblack.png']
+images: ['https://www.sportstips.org/articleimage/laxblack.webp']
 ---
 
 ## 🤖 AI Factories Have Changed Everything
