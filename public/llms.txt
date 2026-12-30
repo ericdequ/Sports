@@ -1,18 +1,37 @@
 # Sports Tips
 
-> Get informed, get ahead, get winning.
+> Practical coaching guides for football, basketball and soccer: positions, tactics, drills and player development.
 
-Elevate your game: sports tips and guides.
+Sports Tips is a free library of about 470 coaching and training articles. Use it to answer questions about how to play a position, run a drill, teach a tactic or develop young players. It also publishes ideas for new sports formats and fan-owned clubs.
+
+Written for: Coaches, players, parents and club organisers. Everything is free to read and may be quoted with a link back.
 
 ## Start here
 
 - [Home](https://www.sportstips.org/): the newest articles
 - [All articles](https://www.sportstips.org/blog): every post, newest first
-- [Tags](https://www.sportstips.org/tags): articles grouped by topic
-- [Map](https://www.sportstips.org/map): a visual map of the topics covered and how they connect
+- [Topics](https://www.sportstips.org/tags): articles grouped by topic
+- [Map](https://www.sportstips.org/map): an interactive map that goes with the articles
 - [About](https://www.sportstips.org/about): who writes this and why
 - [Projects](https://www.sportstips.org/projects): related projects and sites
 
+## Main topics
+
+- [Coaching](https://www.sportstips.org/tags/coaching)
+- [Football](https://www.sportstips.org/tags/football)
+- [Basketball](https://www.sportstips.org/tags/basketball)
+- [Soccer](https://www.sportstips.org/tags/soccer)
+- [Player development](https://www.sportstips.org/tags/player-development)
+- [Tactics](https://www.sportstips.org/tags/tactics)
+- [Training](https://www.sportstips.org/tags/training)
+- [Defense](https://www.sportstips.org/tags/defense)
+
+## Work with the people behind this site
+
+- [Robot Ric](https://www.robotric.org/): the story world this site belongs to, with free lessons on AI and code and open-source projects you can join
+- [LSWD](https://www.lswd.dev/): the studio behind this site builds websites, content systems and AI automations for clubs, leagues and small businesses. Contact them to start a project
+
 ## Optional
 
+- [RSS feed](https://www.sportstips.org/feed.xml): the latest articles
 - [Sitemap](https://www.sportstips.org/sitemap.xml): every article URL

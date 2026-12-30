@@ -81,9 +81,9 @@ Remember: Practice makes permanent. Keep working on these basics and transform y
 
 ### Additional Resources:
 
-- [Footwork Drills for Quarterbacks](https://www.example.com)
-- [Guide to Arm Training for QB's](https://www.example.com)
-- [Video: Perfecting Your Follow-Through with Peyton Manning](https://www.example.com)
+- Footwork Drills for Quarterbacks
+- Guide to Arm Training for QB's
+- Video: Perfecting Your Follow-Through with Peyton Manning
 
 ---
 

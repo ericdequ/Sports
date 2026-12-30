@@ -54,7 +54,7 @@ As fans adopt teams in **4th, 5th, and amateur divisions**, the energy at the bo
 
 ## ⚡ Clean Stadiums Through the CEI (Clean Energy Initiative)
 
-Through the [Clean Energy Infrastructure Initiative](#), small clubs can:
+Through the Clean Energy Infrastructure Initiative, small clubs can:
 
 - Build **self-powered mini-stadiums**  
 - Use **kinetic flooring** to store energy from foot traffic  
