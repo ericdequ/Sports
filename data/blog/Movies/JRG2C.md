@@ -4,7 +4,7 @@ date: '2025-07-07'
 tags: ['Sports Comedy', 'Golf', 'College Life', 'Elevator Pitch', "BasketBall", 'Soccer']
 draft: false
 summary: 'After legendary pro careers, JR Smith and Gareth Bale go back to college—not for class, but for competitive college golf. A hilarious and heartfelt underdog tale directed by LeBron James and Will Ferrell.'
-images: ['https://www.sportstips.org/articleimage/jrgareth.png']
+images: ['https://www.sportstips.org/articleimage/jrgareth.webp']
 ---
 
 ## 🎬 Elevator Pitch: *JR & Gareth Go to College*

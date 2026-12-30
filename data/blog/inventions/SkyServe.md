@@ -4,7 +4,7 @@ date: '2025-09-12'
 tags: ['tennis tech', 'sports drones', 'AI coaching', 'line judging', 'sports analytics', 'youth sports', 'recruitment highlights', 'affordable innovation', 'smart courts']  
 draft: false  
 summary: "Introducing SkyServe—a low-cost tennis drone that hovers above courts, keeps score automatically, calls lines, records highlights, and even coaches you with AI. From youth leagues to weekend matches, SkyServe makes every game smarter."  
-images: ['https://www.sportstips.org/SkyServe.png']  
+images: ['https://www.sportstips.org/SkyServe.webp']  
 ---
 
 # 🎾 SkyServe: The Affordable Tennis Drone That Transforms Your Game

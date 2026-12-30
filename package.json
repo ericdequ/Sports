@@ -5,7 +5,7 @@
   "scripts": {
     "start": "node ./scripts/web-images.js && cross-env SOCKET=true node ./scripts/next-remote-watch.js ./data",
     "dev": "node ./scripts/web-images.js && next dev --webpack",
-    "build": "node ./scripts/validate-frontmatter.js && node ./scripts/generate-rss.js && node ./scripts/generate-sitemap.js && node ./scripts/web-images.js && next build --webpack && node ./scripts/verify-publication.js",
+    "build": "node ./scripts/validate-frontmatter.js && node ./scripts/generate-rss.js && node ./scripts/generate-sitemap.js && node ./scripts/web-images.js && next build --webpack && node ./scripts/verify-publication.js && node ./scripts/verify-web-images.js",
     "serve": "next start",
     "analyze": "cross-env ANALYZE=true pnpm run build",
     "lint": "eslint pages components lib layouts scripts",

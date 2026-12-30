@@ -5,7 +5,7 @@ tags: ['Sports Drama', 'TV Series Concept', 'Multisport Coaching', 'Life Lessons
 draft: false
 summary: 'From French futsal glory to Philly public school grit, *Philly Night* follows a legendary coach as he reinvents himself across American sports—and lives. A moving, animated, and deeply human sports odyssey in the shared universe of Ted Lasso.'
 
-images: ['https://www.sportstips.org/articleimage/phillynight.png']
+images: ['https://www.sportstips.org/articleimage/phillynight.webp']
 ---
 
 ## A Dream That Crosses Oceans 🌍⚽

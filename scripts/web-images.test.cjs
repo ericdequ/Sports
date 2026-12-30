@@ -5,6 +5,7 @@ const path = require('node:path')
 const test = require('node:test')
 const site = require('../data/siteMetadata')
 const { WIDTHS, webImageUrl } = require('../lib/web-images')
+const { verifyWebImages } = require('./verify-web-images')
 const { buildWebImages, listPictures } = require('./web-images')
 
 const root = path.resolve(__dirname, '..')
@@ -91,4 +92,29 @@ test('two pictures never share one copy', () => {
   assert.ok(urls.length)
   assert.equal(new Set(urls).size, urls.length)
   assert.ok(urls.every((url) => url.startsWith('/img/640/')))
+})
+
+test('the check after the build catches live resizing and copies nobody made', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'web-images-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const write = (name, text) => {
+    fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true })
+    fs.writeFileSync(path.join(dir, name), text)
+  }
+  write('public/a.png', 'a')
+  write("public/img/640/it's a.webp", 'copy')
+  write(
+    '.next/server/pages/ok.html',
+    `<img srcSet="/img/640/it&#x27;s%20a.webp 640w, /img/960/a.png.webp 960w" src="/img/960/gone.webp">
+     <img src="https://other.example/_next/image?url=x">`
+  )
+  assert.deepEqual(verifyWebImages({ root: dir }), {
+    pages: 1,
+    copies: 3,
+    paid: [],
+    notMade: ['/img/960/a.png.webp'],
+    noOriginal: ['/img/960/gone.webp'],
+  })
+  write('.next/server/pages/blog/paid.html', '<img src="/_next/image?url=%2Fa.png&amp;w=640">')
+  assert.deepEqual(verifyWebImages({ root: dir }).paid, ['blog/paid.html'])
 })

@@ -6,14 +6,14 @@ tags: ['Irrigation', 'Soccer Field', 'Florida Sprinkler Light', 'Review', 'Sport
 draft: false
 summary: 'A glowing review of Florida Sprinkler Light, highlighting their exceptional service in installing sprinklers on our soccer field and transforming it into a lush green paradise.'
 
-images: ['https://www.sportstips.org/articleimage/Reviews/FloridaSprinklerLight.webp', 'https://www.floridasprinklerlight.com/FSL_logo.jpg']
+images: ['https://www.sportstips.org/articleimage/Reviews/FloridaSprinklerLight.webp', 'https://www.sportstips.org/articleimage/shared/florida-sprinkler/FSL_logo.webp']
 ---
 
 ## 🌟 Florida Sprinkler Light: Exceptional Service, Beautiful Results
 
 I am overjoyed with the exceptional service provided by [Florida Sprinkler Light](https://www.floridasprinklerlight.com/) in installing sprinklers on our soccer field. From the initial consultation to the final installation, their staff was amazing to work with, displaying professionalism, expertise, and a genuine passion for their craft.
 
-![Florida Sprinkler Light Logo](https://www.floridasprinklerlight.com/FSL_logo.jpg)
+![Florida Sprinkler Light Logo](https://www.sportstips.org/articleimage/shared/florida-sprinkler/FSL_logo.webp)
 
 ### Customized Sprinkler System
 
