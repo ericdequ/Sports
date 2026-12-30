@@ -1,4 +1,5 @@
-﻿const withBundleAnalyzer = require('@next/bundle-analyzer')({
+﻿const { FOLDER, WIDTHS } = require('./lib/web-images')
+const withBundleAnalyzer = require('@next/bundle-analyzer')({
   enabled: process.env.ANALYZE === 'true',
 })
 
@@ -48,46 +49,28 @@ module.exports = withBundleAnalyzer({
   // Bound concurrent MDX compilation memory on CI and Vercel.
   experimental: { cpus: 2, staticGenerationMaxConcurrency: 1 },
   pageExtensions: ['js', 'jsx', 'md', 'mdx'],
+  // Artwork is read only while generating static pages; the CDN serves it afterwards.
+  outputFileTracingExcludes: {
+    '/**': ['./public/**/*.{png,jpg,jpeg,gif,webp,avif,bmp,tif,tiff,ico}'],
+  },
+  // Pictures are resized once, at build time, by scripts/web-images.js.
+  // The custom loader keeps every page off the host's paid per-view optimizer.
   images: {
-    remotePatterns: [
-      { protocol: 'https', hostname: 'github.com', pathname: '/user-attachments/assets/**' },
-    ],
-    domains: [
-      'quantumcybersolutions.com',
-      'www.quantumcybersolutions.com',
-      'ericdequevedo.com',
-      'www.ericdequevedo.com',
-      'dione-murex.vercel.app',
-      'introspective.vercel.app',
-      'podhub-mu.vercel.app',
-      'quantumlearn.vercel.app',
-      'www.quantumlearn.vercel.app',
-      'freel-one.vercel.app',
-      'diamondback.vercel.app',
-      'www.diamondback.vercel.app',
-      'bmw-services.vercel.app',
-      'www.bmw-services.vercel.app',
-      'games-gold-nu.vercel.app',
-      'www.games-gold-nu.vercel.app',
-      'www.sportstips.org',
-      'sportstips.org',
-      'www.robotric.org',
-      'robotric.org',
-      'www.rics-notebook.com',
-      'rics-notebook.com',
-      'rikara.vercel.app',
-      'www.rikara.vercel.app',
-      'bev.cool',
-      'www.bev.cool',
-      'leopiolet.com',
-      'www.leopiolet.com',
-    ],
+    loader: 'custom',
+    loaderFile: './lib/web-image-loader.js',
+    imageSizes: WIDTHS.slice(0, 1),
+    deviceSizes: WIDTHS.slice(1),
   },
   async headers() {
     return [
       {
         source: '/(.*)',
         headers: securityHeaders,
+      },
+      {
+        // Give a replaced picture a new filename: browsers keep these copies for 31 days.
+        source: `/${FOLDER}/:path*`,
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=2678400' }],
       },
       // These exact upstream bytes are pinned and verified; change the version
       // path when upgrading so browsers can safely reuse them for a year.
