@@ -68,9 +68,9 @@ Transition scoring is not just about speed; it’s about composure, awareness, a
 
 ### 🔗 Further Reading
 
-- [Mastering the Fast Break](https://example.com/mastering-fast-break)
-- [Ball Handling Skills for Transition Play](https://example.com/ball-handling-transition)
-- [Complete Training Guide for Small Forwards](https://example.com/small-forward-training)
+- Mastering the Fast Break
+- Ball Handling Skills for Transition Play
+- Complete Training Guide for Small Forwards
 
 Embrace these strategies, and watch your transition game reach new heights!
 

@@ -71,7 +71,7 @@ The role of the point guard extends far beyond skill and agility on the court. T
 
 For further insights and a deep dive into the metrics of point guard performance, feel free to check out:
 
-1. [Advanced Analytics in Point Guard Play](https://example.com)
-2. [Leadership Dynamics in Team Sports](https://example.com)
-3. [Mastering the Art of Basketball Strategy](https://example.com)
+1. Advanced Analytics in Point Guard Play
+2. Leadership Dynamics in Team Sports
+3. Mastering the Art of Basketball Strategy
 ```

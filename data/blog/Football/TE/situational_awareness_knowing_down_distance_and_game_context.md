@@ -77,7 +77,7 @@ Stay tuned for more strategic insights and remember — the game isn’t just pl
 #### Additional Resources
 
 - **Books**: "The Art of Smart Football" by Chris B. Brown
-- **Articles**: [Understanding Down and Distance](https://example.com)
-- **Videos**: [NFL Game Situational Analysis](https://example.com)
+- **Articles**: Understanding Down and Distance
+- **Videos**: NFL Game Situational Analysis
 ```
 

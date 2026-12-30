@@ -67,9 +67,9 @@ Mastering the bank shot is a valuable addition to any player’s arsenal. It req
 
 ### Further Reading
 
-- ["The Fundamentals of Shooting Mechanics"](https://example.com/shooting-mechanics)
-- ["Tim Duncan’s Bank Shot Breakdown"](https://example.com/tim-duncan-bank-shot)
-- ["Effective Shooting Drills for All Levels"](https://example.com/shooting-drills)
+- The Fundamentals of Shooting Mechanics
+- Tim Duncan’s Bank Shot Breakdown
+- Effective Shooting Drills for All Levels
 
 Happy shooting!
 ```

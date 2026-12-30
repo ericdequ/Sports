@@ -6,7 +6,7 @@ tags: ['football', 'elusiveness', 'technique', 'coaching', 'player development']
 draft: false
 summary: 'Analyze techniques for improving elusiveness, including jukes, spins, and stutter steps to evade defenders in football.'
 
-images: ['https://linktoimage.com', 'https://www.sportstips.org/articleimage/Football/RB/elusiveness_making_defenders_miss.webp']
+images: ['https://www.sportstips.org/articleimage/Football/RB/elusiveness_making_defenders_miss.webp']
 ---
 
 # Elusiveness: Making Defenders Miss
@@ -23,7 +23,6 @@ The juke move is all about sudden, deceptive footwork to throw defenders off bal
 - **Body Language:** Use head fakes and shoulder dips to sell the move.
 - **Explosiveness:** Accelerate out of the move to gain separation from the defender.
 
-![Juke Move Illustration](https://linktoimage.com)
 
 **Drill:** Cone Drills
 Set up cones in a zigzag pattern. Run at full speed, practicing sharp changes of direction at each cone to simulate juking a defender.
@@ -49,7 +48,6 @@ Use a tackling dummy. Approach it, then spin to either side while maintaining ba
 |--------------------|---------------------------|---------------------------|
 | Spin and Go        | Tackling Dummy            | 5 sets of 8 repetitions   |
 
-![Spin Move Illustration](https://linktoimage.com)
 
 ## The Stutter Step: A Simple but Effective Move
 
