@@ -4,7 +4,8 @@
 # to a branch (never the default branch), then installs and builds it.
 #
 # Run it from the Actions tab (pick how far to bump), or push a change to this
-# file on a branch named claude/deps-latest.
+# file on claude/deps-latest (every major) or claude/deps-safe (stays inside
+# the current major of each package).
 #
 # Safety:
 #   * The job that can push runs no dependency code: installs are
@@ -26,7 +27,7 @@ on:
         description: Minimum age of a release, in days
         default: "7"
   push:
-    branches: ["claude/deps-latest"]
+    branches: ["claude/deps-latest", "claude/deps-safe"]
     paths: [".github/workflows/deps-upgrade.yml"]
 
 permissions: {}
@@ -38,7 +39,7 @@ concurrency:
 env:
   DIRS: "."
   NODE_VERSION: "26"
-  TARGET: ${{ inputs.target || 'latest' }}
+  TARGET: ${{ inputs.target || (github.ref_name == 'claude/deps-safe' && 'minor' || 'latest') }}
   COOLDOWN: ${{ inputs.cooldown || '7' }}
 
 jobs:
@@ -61,7 +62,7 @@ jobs:
         run: |
           set -u
           npm install --global --ignore-scripts pnpm@latest >/dev/null
-          PNPM_VERSION="$(pnpm --version)"
+          PNPM_VERSION="$(cd "$RUNNER_TEMP" && pnpm --version)"
           root="$PWD"
           {
             echo "## Dependency upgrade"
