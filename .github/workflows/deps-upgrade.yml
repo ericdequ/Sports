@@ -163,14 +163,20 @@ jobs:
                 fs.writeFileSync("package.json", JSON.stringify(pkg, null, indent) + (text.endsWith("\n") ? "\n" : ""));
               '
               rm -f pnpm-lock.yaml
-              pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts \
-                "--config.minimumReleaseAge=$((COOLDOWN * 1440))" 2>&1 | tail -n 25 \
-                | tee -a "$GITHUB_STEP_SUMMARY" || echo "LOCKFILE FAILED in $dir" | tee -a "$GITHUB_STEP_SUMMARY"
+              if ! pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts \
+                "--config.minimumReleaseAge=$((COOLDOWN * 1440))" > "$RUNNER_TEMP/lock.log" 2>&1; then
+                echo "LOCKFILE FAILED in $dir (the old lockfile is kept)" | tee -a "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/failed"
+                git checkout --quiet -- pnpm-lock.yaml 2>/dev/null || true
+              fi
+              tail -n 25 "$RUNNER_TEMP/lock.log" | tee -a "$GITHUB_STEP_SUMMARY"
             else
               rm -f package-lock.json
-              npm install --package-lock-only --ignore-scripts --no-audit --no-fund \
-                --before "$(date -u -d "-$COOLDOWN days" +%Y-%m-%d)" 2>&1 | tail -n 25 \
-                | tee -a "$GITHUB_STEP_SUMMARY" || echo "LOCKFILE FAILED in $dir" | tee -a "$GITHUB_STEP_SUMMARY"
+              if ! npm install --package-lock-only --ignore-scripts --no-audit --no-fund \
+                --before "$(date -u -d "-$COOLDOWN days" +%Y-%m-%d)" > "$RUNNER_TEMP/lock.log" 2>&1; then
+                echo "LOCKFILE FAILED in $dir (the old lockfile is kept)" | tee -a "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/failed"
+                git checkout --quiet -- package-lock.json 2>/dev/null || true
+              fi
+              tail -n 25 "$RUNNER_TEMP/lock.log" | tee -a "$GITHUB_STEP_SUMMARY"
             fi
             echo '```' >> "$GITHUB_STEP_SUMMARY"
             echo "::endgroup::"
@@ -193,6 +199,10 @@ jobs:
             git commit --quiet --message "Upgrade dependencies ($TARGET, cooldown ${COOLDOWN}d)"
           fi
           git push origin "HEAD:refs/heads/$branch"
+          if [ -f "$RUNNER_TEMP/failed" ]; then
+            cat "$RUNNER_TEMP/failed"
+            exit 1
+          fi
 
   verify:
     name: Install, audit and build
