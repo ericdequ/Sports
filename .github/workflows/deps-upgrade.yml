@@ -1,0 +1,275 @@
+# Upgrade dependencies.
+#
+# Bumps every dependency in DIRS, regenerates the lockfiles, pushes the result
+# to a branch (never the default branch), then installs and builds it.
+#
+# Run it from the Actions tab (pick how far to bump), or push to
+# claude/deps-latest (every major) or claude/deps-safe (stays inside
+# the current major of each package).
+#
+# Safety:
+#   * The job that can push runs no dependency code: installs are
+#     lockfile-only with install scripts off.
+#   * The job that installs and builds has a read-only token.
+#   * A version must be COOLDOWN days old before it is taken, so a release
+#     that was published and pulled the same week is never picked up.
+#   * "minor" never crosses a breaking line: a 0.x package only takes patch
+#     releases (0.4.1 -> 0.4.9, not 0.5.0), except the build-only tools named
+#     in SAFE_ZERO_MINOR, which the build itself proves.
+#   * Lockfiles are rebuilt from scratch, so packages you do not list
+#     yourself (the ones most advisories are about) move to their newest
+#     allowed release too.
+name: Upgrade dependencies
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: How far to bump
+        type: choice
+        default: latest
+        options: [latest, minor, patch]
+      cooldown:
+        description: Minimum age of a release, in days
+        default: "7"
+  push:
+    branches: ["claude/deps-latest", "claude/deps-safe"]
+
+permissions: {}
+
+concurrency:
+  group: deps-upgrade-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DIRS: "."
+  NODE_VERSION: "26"
+  SAFE_ZERO_MINOR: "esbuild"
+  TARGET: ${{ inputs.target || (github.ref_name == 'claude/deps-safe' && 'minor' || 'latest') }}
+  COOLDOWN: ${{ inputs.cooldown || '7' }}
+
+jobs:
+  bump:
+    name: Bump versions and lockfiles
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    outputs:
+      branch: ${{ steps.push.outputs.branch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Bump
+        env:
+          npm_config_ignore_scripts: "true"
+        run: |
+          set -u
+          npm install --global --ignore-scripts pnpm@latest >/dev/null
+          PNPM_VERSION="$(cd "$RUNNER_TEMP" && pnpm --version)"
+          # pnpm 11 and later read overrides, patches and build approvals from
+          # pnpm-workspace.yaml only. Left in package.json they are ignored
+          # without a word, and every security floor set there stops applying.
+          cat > "$RUNNER_TEMP/pnpm-settings.cjs" <<'JS'
+          const fs = require("fs");
+          const pkgText = fs.readFileSync("package.json", "utf8");
+          const pkg = JSON.parse(pkgText);
+          let yaml = fs.existsSync("pnpm-workspace.yaml") ? fs.readFileSync("pnpm-workspace.yaml", "utf8") : "";
+          const before = yaml;
+          const q = (value) => JSON.stringify(String(value));
+          const has = (key) => new RegExp("^" + key + ":", "m").test(yaml);
+          const bare = (key) => key.replace(/^['"]|['"]$/g, "");
+          const add = (key, lines) => {
+            if (!lines.length) return;
+            if (has(key)) {
+              const block = yaml.match(new RegExp("^" + key + ":\\n((?:[ \\t]+.*\\n?|\\n)*)", "m"));
+              const present = new Set((block ? block[1] : "").split("\n").map((l) => bare(l.trim().split(/:\s/)[0].replace(/:$/, ""))));
+              const fresh = lines.filter(([name]) => !present.has(name));
+              if (fresh.length) yaml = yaml.replace(new RegExp("^" + key + ":\\n", "m"), key + ":\n" + fresh.map(([n, v]) => "  " + q(n) + ": " + v + "\n").join(""));
+            } else {
+              yaml += (yaml && !yaml.endsWith("\n") ? "\n" : "") + key + ":\n" + lines.map(([n, v]) => "  " + q(n) + ": " + v + "\n").join("");
+            }
+          };
+          const listed = yaml.match(/^onlyBuiltDependencies:\n((?:[ \t]+- .*\n?)+)/m);
+          if (listed) {
+            yaml = yaml.replace(listed[0], "");
+            add("allowBuilds", listed[1].trim().split("\n").map((l) => [bare(l.trim().slice(2).trim()), "true"]));
+          }
+          const settings = pkg.pnpm || {};
+          add("overrides", Object.entries(settings.overrides || {}).map(([n, v]) => [n, q(v)]));
+          add("patchedDependencies", Object.entries(settings.patchedDependencies || {}).map(([n, v]) => [n, q(v)]));
+          add("allowBuilds", [
+            ...(settings.onlyBuiltDependencies || []).map((n) => [n, "true"]),
+            ...(settings.neverBuiltDependencies || []).map((n) => [n, "false"]),
+          ]);
+          for (const key of ["overrides", "patchedDependencies", "onlyBuiltDependencies", "neverBuiltDependencies"]) delete settings[key];
+          if (pkg.pnpm) {
+            if (Object.keys(settings).length) console.log("still in package.json under pnpm (move by hand): " + Object.keys(settings).join(", "));
+            else delete pkg.pnpm;
+            const indent = (pkgText.match(/^[ \t]+(?=")/m) || ["  "])[0];
+            fs.writeFileSync("package.json", JSON.stringify(pkg, null, indent) + (pkgText.endsWith("\n") ? "\n" : ""));
+          }
+          if (yaml !== before) {
+            fs.writeFileSync("pnpm-workspace.yaml", yaml);
+            console.log("pnpm settings now live in pnpm-workspace.yaml");
+          }
+          JS
+          root="$PWD"
+          {
+            echo "## Dependency upgrade"
+            echo
+            echo "Target \`$TARGET\`, releases at least $COOLDOWN days old, Node $(node --version), pnpm $PNPM_VERSION."
+          } >> "$GITHUB_STEP_SUMMARY"
+          for dir in $DIRS; do
+            cd "$root/$dir"
+            echo "::group::$dir"
+            {
+              echo
+              echo "### \`$dir\`"
+              echo
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            ws=""
+            if grep -qs '^packages:' pnpm-workspace.yaml || node -e 'process.exit(require("./package.json").workspaces ? 0 : 1)'; then
+              ws="--workspaces --root"
+            fi
+            if [ -f pnpm-lock.yaml ] || [ -f pnpm-workspace.yaml ]; then
+              node "$RUNNER_TEMP/pnpm-settings.cjs" | tee -a "$GITHUB_STEP_SUMMARY"
+              git add --intent-to-add pnpm-workspace.yaml 2>/dev/null || true
+            fi
+            if [ "$TARGET" = "minor" ]; then
+              printf '%s\n' \
+                'const zeroOk = (process.env.SAFE_ZERO_MINOR || "").split(" ");' \
+                'module.exports = {' \
+                '  target: (name, semver) =>' \
+                '    parseInt(semver[0] && semver[0].major, 10) === 0 && !zeroOk.includes(name) ? "patch" : "minor",' \
+                '};' > "$RUNNER_TEMP/.ncurc.cjs"
+              how="--configFilePath $RUNNER_TEMP --configFileName .ncurc.cjs"
+            else
+              how="--target $TARGET"
+            fi
+            # shellcheck disable=SC2086
+            npx --yes npm-check-updates@latest --upgrade $how --cooldown "$COOLDOWN" $ws 2>&1 \
+              | tee -a "$GITHUB_STEP_SUMMARY" || echo "npm-check-updates failed in $dir" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ -f pnpm-lock.yaml ] || [ -f pnpm-workspace.yaml ]; then
+              PNPM_VERSION="$PNPM_VERSION" node -e '
+                const fs = require("fs");
+                const text = fs.readFileSync("package.json", "utf8");
+                const pkg = JSON.parse(text);
+                pkg.packageManager = "pnpm@" + process.env.PNPM_VERSION;
+                const indent = (text.match(/^[ \t]+(?=")/m) || ["  "])[0];
+                fs.writeFileSync("package.json", JSON.stringify(pkg, null, indent) + (text.endsWith("\n") ? "\n" : ""));
+              '
+              rm -f pnpm-lock.yaml
+              if ! pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts \
+                "--config.minimumReleaseAge=$((COOLDOWN * 1440))" > "$RUNNER_TEMP/lock.log" 2>&1; then
+                echo "LOCKFILE FAILED in $dir (the old lockfile is kept)" | tee -a "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/failed"
+                git checkout --quiet -- pnpm-lock.yaml 2>/dev/null || true
+              fi
+              tail -n 25 "$RUNNER_TEMP/lock.log" | tee -a "$GITHUB_STEP_SUMMARY"
+            else
+              rm -f package-lock.json
+              if ! npm install --package-lock-only --ignore-scripts --no-audit --no-fund \
+                --before "$(date -u -d "-$COOLDOWN days" +%Y-%m-%d)" > "$RUNNER_TEMP/lock.log" 2>&1; then
+                echo "LOCKFILE FAILED in $dir (the old lockfile is kept)" | tee -a "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/failed"
+                git checkout --quiet -- package-lock.json 2>/dev/null || true
+              fi
+              tail -n 25 "$RUNNER_TEMP/lock.log" | tee -a "$GITHUB_STEP_SUMMARY"
+            fi
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            echo "::endgroup::"
+          done
+      - name: Push to a branch
+        id: push
+        run: |
+          set -eu
+          branch="$GITHUB_REF_NAME"
+          if [ "$branch" = "${{ github.event.repository.default_branch }}" ]; then
+            branch="deps/upgrade-$(date -u +%Y-%m-%d)"
+          fi
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --update
+          if git diff --cached --quiet; then
+            echo "Nothing to upgrade." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            git commit --quiet --message "Upgrade dependencies ($TARGET, cooldown ${COOLDOWN}d)"
+          fi
+          git push origin "HEAD:refs/heads/$branch"
+          if [ -f "$RUNNER_TEMP/failed" ]; then
+            cat "$RUNNER_TEMP/failed"
+            exit 1
+          fi
+
+  verify:
+    name: Install, audit and build
+    needs: bump
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.bump.outputs.branch }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Install, audit, build
+        env:
+          CI: "true"
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: |
+          set -u
+          npm install --global --ignore-scripts pnpm@latest >/dev/null
+          root="$PWD"
+          failed=""
+          for dir in $DIRS; do
+            cd "$root/$dir"
+            echo "::group::$dir"
+            if [ -f pnpm-lock.yaml ] || [ -f pnpm-workspace.yaml ]; then pm=pnpm; install="pnpm install --frozen-lockfile"; else pm=npm; install="npm ci --no-fund"; fi
+            {
+              echo "### \`$dir\`"
+              echo
+            } >> "$GITHUB_STEP_SUMMARY"
+            if $install; then
+              echo "- install: ok" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "- install: FAILED" >> "$GITHUB_STEP_SUMMARY"; failed="$failed $dir:install"; echo "::endgroup::"; continue
+            fi
+            {
+              echo "- audit (every dependency):"
+              echo '```'
+              $pm audit --json 2>/dev/null | node -e '
+                let raw = ""; process.stdin.on("data", (c) => (raw += c)).on("end", () => {
+                  let report; try { report = JSON.parse(raw); } catch { console.log("audit gave no report"); return; }
+                  const rows = report.advisories
+                    ? Object.values(report.advisories).map((a) => [a.severity, a.module_name, a.vulnerable_versions, "fixed in " + a.patched_versions, (a.findings?.[0]?.paths?.[0] || "").split(">").slice(0, 3).join(">")])
+                    : Object.entries(report.vulnerabilities || {}).map(([name, v]) => [v.severity, name, v.range, v.fixAvailable ? "fix available" : "no fix yet", v.isDirect ? "direct" : "via " + (v.effects?.[0] || "a dependency")]);
+                  const order = ["critical", "high", "moderate", "low", "info"];
+                  rows.sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]) || a[1].localeCompare(b[1]));
+                  const count = {}; for (const r of rows) count[r[0]] = (count[r[0]] || 0) + 1;
+                  console.log("open advisories: " + (rows.length ? order.filter((k) => count[k]).map((k) => count[k] + " " + k).join(", ") : "none"));
+                  for (const r of rows) console.log(r.join(" | "));
+                });' || true
+              echo '```'
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+            for script in typecheck build; do
+              if node -e 'process.exit((require("./package.json").scripts || {})[process.argv[1]] ? 0 : 1)' "$script"; then
+                if $pm run "$script"; then
+                  echo "- $script: ok" >> "$GITHUB_STEP_SUMMARY"
+                else
+                  echo "- $script: FAILED" >> "$GITHUB_STEP_SUMMARY"; failed="$failed $dir:$script"
+                fi
+              fi
+            done
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then
+            echo "Failed:$failed" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
