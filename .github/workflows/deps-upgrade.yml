@@ -3,8 +3,8 @@
 # Bumps every dependency in DIRS, regenerates the lockfiles, pushes the result
 # to a branch (never the default branch), then installs and builds it.
 #
-# Run it from the Actions tab (pick how far to bump), or push a change to this
-# file on claude/deps-latest (every major) or claude/deps-safe (stays inside
+# Run it from the Actions tab (pick how far to bump), or push to
+# claude/deps-latest (every major) or claude/deps-safe (stays inside
 # the current major of each package).
 #
 # Safety:
@@ -28,7 +28,6 @@ on:
         default: "7"
   push:
     branches: ["claude/deps-latest", "claude/deps-safe"]
-    paths: [".github/workflows/deps-upgrade.yml"]
 
 permissions: {}
 
