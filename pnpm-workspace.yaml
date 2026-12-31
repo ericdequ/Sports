@@ -5,3 +5,7 @@ allowBuilds:
   unrs-resolver: true
   esbuild: true
   sharp: true
+overrides:
+  "katex": "$katex"
+  "postcss-selector-parser@<6.1.6": "^6.1.6"
+  "toml": "^5.0.1"
