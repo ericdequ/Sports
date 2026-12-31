@@ -25,12 +25,17 @@ test('the privacy page has a cookies section that names who receives information
   assert.match(page, /does not use analytics, advertising or tracking pixels/)
 })
 
-test('the footer and the notice link to the privacy page', () => {
-  for (const file of ['components/Footer.js', 'components/LayoutWrapper.js']) {
-    const text = source(file)
-    assert.match(text, /href="\/privacy#cookies"/, `${file} has no link`)
-    assert.match(text, /Privacy and cookies/, `${file} has no link text`)
-  }
+test('every page links to the privacy page and carries no cookie banner', () => {
+  const layout = source('components/LayoutWrapper.js')
+  assert.match(layout, /href="\/privacy"/)
+  assert.doesNotMatch(layout, /<details|Cookies and browser storage/)
+})
+
+test('outside content stays off until the reader presses its button', () => {
+  const gate = source('components/ExternalContent.js')
+  assert.match(gate, /useState\(false\)/)
+  assert.match(gate, /\{on && children\}/)
+  assert.doesNotMatch(gate, /IP address|cookies|Keep blocked/)
 })
 
 test('what the privacy page says about analytics and fonts stays true', () => {
