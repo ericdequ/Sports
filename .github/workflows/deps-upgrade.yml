@@ -1,0 +1,181 @@
+# Upgrade dependencies.
+#
+# Bumps every dependency in DIRS, regenerates the lockfiles, pushes the result
+# to a branch (never the default branch), then installs and builds it.
+#
+# Run it from the Actions tab (pick how far to bump), or push a change to this
+# file on a branch named claude/deps-latest.
+#
+# Safety:
+#   * The job that can push runs no dependency code: installs are
+#     lockfile-only with install scripts off.
+#   * The job that installs and builds has a read-only token.
+#   * A version must be COOLDOWN days old before it is taken, so a release
+#     that was published and pulled the same week is never picked up.
+name: Upgrade dependencies
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: How far to bump
+        type: choice
+        default: latest
+        options: [latest, minor, patch]
+      cooldown:
+        description: Minimum age of a release, in days
+        default: "7"
+  push:
+    branches: ["claude/deps-latest"]
+    paths: [".github/workflows/deps-upgrade.yml"]
+
+permissions: {}
+
+concurrency:
+  group: deps-upgrade-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DIRS: "."
+  NODE_VERSION: "26"
+  TARGET: ${{ inputs.target || 'latest' }}
+  COOLDOWN: ${{ inputs.cooldown || '7' }}
+
+jobs:
+  bump:
+    name: Bump versions and lockfiles
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    outputs:
+      branch: ${{ steps.push.outputs.branch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Bump
+        env:
+          npm_config_ignore_scripts: "true"
+        run: |
+          set -u
+          npm install --global --ignore-scripts pnpm@latest >/dev/null
+          PNPM_VERSION="$(pnpm --version)"
+          root="$PWD"
+          {
+            echo "## Dependency upgrade"
+            echo
+            echo "Target \`$TARGET\`, releases at least $COOLDOWN days old, Node $(node --version), pnpm $PNPM_VERSION."
+          } >> "$GITHUB_STEP_SUMMARY"
+          for dir in $DIRS; do
+            cd "$root/$dir"
+            echo "::group::$dir"
+            {
+              echo
+              echo "### \`$dir\`"
+              echo
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            ws=""
+            if grep -qs '^packages:' pnpm-workspace.yaml || node -e 'process.exit(require("./package.json").workspaces ? 0 : 1)'; then
+              ws="--workspaces --root"
+            fi
+            # shellcheck disable=SC2086
+            npx --yes npm-check-updates@latest --upgrade --target "$TARGET" --cooldown "$COOLDOWN" $ws 2>&1 \
+              | tee -a "$GITHUB_STEP_SUMMARY" || echo "npm-check-updates failed in $dir" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ -f pnpm-lock.yaml ] || [ -f pnpm-workspace.yaml ]; then
+              PNPM_VERSION="$PNPM_VERSION" node -e '
+                const fs = require("fs");
+                const text = fs.readFileSync("package.json", "utf8");
+                const pkg = JSON.parse(text);
+                pkg.packageManager = "pnpm@" + process.env.PNPM_VERSION;
+                const indent = (text.match(/^[ \t]+(?=")/m) || ["  "])[0];
+                fs.writeFileSync("package.json", JSON.stringify(pkg, null, indent) + (text.endsWith("\n") ? "\n" : ""));
+              '
+              pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts 2>&1 | tail -n 25 \
+                | tee -a "$GITHUB_STEP_SUMMARY" || echo "LOCKFILE FAILED in $dir" | tee -a "$GITHUB_STEP_SUMMARY"
+            else
+              npm install --package-lock-only --ignore-scripts --no-audit --no-fund 2>&1 | tail -n 25 \
+                | tee -a "$GITHUB_STEP_SUMMARY" || echo "LOCKFILE FAILED in $dir" | tee -a "$GITHUB_STEP_SUMMARY"
+            fi
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            echo "::endgroup::"
+          done
+      - name: Push to a branch
+        id: push
+        run: |
+          set -eu
+          branch="$GITHUB_REF_NAME"
+          if [ "$branch" = "${{ github.event.repository.default_branch }}" ]; then
+            branch="deps/upgrade-$(date -u +%Y-%m-%d)"
+          fi
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --update
+          if git diff --cached --quiet; then
+            echo "Nothing to upgrade." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            git commit --quiet --message "Upgrade dependencies ($TARGET, cooldown ${COOLDOWN}d)"
+          fi
+          git push origin "HEAD:refs/heads/$branch"
+
+  verify:
+    name: Install, audit and build
+    needs: bump
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.bump.outputs.branch }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Install, audit, build
+        env:
+          CI: "true"
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: |
+          set -u
+          npm install --global --ignore-scripts pnpm@latest >/dev/null
+          root="$PWD"
+          failed=""
+          for dir in $DIRS; do
+            cd "$root/$dir"
+            echo "::group::$dir"
+            if [ -f pnpm-lock.yaml ] || [ -f pnpm-workspace.yaml ]; then pm=pnpm; install="pnpm install --frozen-lockfile"; else pm=npm; install="npm ci --no-fund"; fi
+            {
+              echo "### \`$dir\`"
+              echo
+            } >> "$GITHUB_STEP_SUMMARY"
+            if $install; then
+              echo "- install: ok" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "- install: FAILED" >> "$GITHUB_STEP_SUMMARY"; failed="$failed $dir:install"; echo "::endgroup::"; continue
+            fi
+            {
+              echo "- audit (production dependencies):"
+              echo '```'
+              $pm audit --prod 2>&1 | tail -n 30 || true
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            for script in typecheck build; do
+              if node -e 'process.exit((require("./package.json").scripts || {})[process.argv[1]] ? 0 : 1)' "$script"; then
+                if $pm run "$script"; then
+                  echo "- $script: ok" >> "$GITHUB_STEP_SUMMARY"
+                else
+                  echo "- $script: FAILED" >> "$GITHUB_STEP_SUMMARY"; failed="$failed $dir:$script"
+                fi
+              fi
+            done
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then
+            echo "Failed:$failed" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
