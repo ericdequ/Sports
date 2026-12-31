@@ -13,6 +13,12 @@
 #   * The job that installs and builds has a read-only token.
 #   * A version must be COOLDOWN days old before it is taken, so a release
 #     that was published and pulled the same week is never picked up.
+#   * "minor" never crosses a breaking line: a 0.x package only takes patch
+#     releases (0.4.1 -> 0.4.9, not 0.5.0), except the build-only tools named
+#     in SAFE_ZERO_MINOR, which the build itself proves.
+#   * Lockfiles are rebuilt from scratch, so packages you do not list
+#     yourself (the ones most advisories are about) move to their newest
+#     allowed release too.
 name: Upgrade dependencies
 
 on:
@@ -38,6 +44,7 @@ concurrency:
 env:
   DIRS: "."
   NODE_VERSION: "26"
+  SAFE_ZERO_MINOR: "esbuild"
   TARGET: ${{ inputs.target || (github.ref_name == 'claude/deps-safe' && 'minor' || 'latest') }}
   COOLDOWN: ${{ inputs.cooldown || '7' }}
 
@@ -81,8 +88,19 @@ jobs:
             if grep -qs '^packages:' pnpm-workspace.yaml || node -e 'process.exit(require("./package.json").workspaces ? 0 : 1)'; then
               ws="--workspaces --root"
             fi
+            if [ "$TARGET" = "minor" ]; then
+              printf '%s\n' \
+                'const zeroOk = (process.env.SAFE_ZERO_MINOR || "").split(" ");' \
+                'module.exports = {' \
+                '  target: (name, semver) =>' \
+                '    parseInt(semver[0] && semver[0].major, 10) === 0 && !zeroOk.includes(name) ? "patch" : "minor",' \
+                '};' > "$RUNNER_TEMP/.ncurc.cjs"
+              how="--configFilePath $RUNNER_TEMP --configFileName .ncurc.cjs"
+            else
+              how="--target $TARGET"
+            fi
             # shellcheck disable=SC2086
-            npx --yes npm-check-updates@latest --upgrade --target "$TARGET" --cooldown "$COOLDOWN" $ws 2>&1 \
+            npx --yes npm-check-updates@latest --upgrade $how --cooldown "$COOLDOWN" $ws 2>&1 \
               | tee -a "$GITHUB_STEP_SUMMARY" || echo "npm-check-updates failed in $dir" | tee -a "$GITHUB_STEP_SUMMARY"
             if [ -f pnpm-lock.yaml ] || [ -f pnpm-workspace.yaml ]; then
               PNPM_VERSION="$PNPM_VERSION" node -e '
@@ -93,10 +111,14 @@ jobs:
                 const indent = (text.match(/^[ \t]+(?=")/m) || ["  "])[0];
                 fs.writeFileSync("package.json", JSON.stringify(pkg, null, indent) + (text.endsWith("\n") ? "\n" : ""));
               '
-              pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts 2>&1 | tail -n 25 \
+              rm -f pnpm-lock.yaml
+              pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts \
+                "--config.minimumReleaseAge=$((COOLDOWN * 1440))" 2>&1 | tail -n 25 \
                 | tee -a "$GITHUB_STEP_SUMMARY" || echo "LOCKFILE FAILED in $dir" | tee -a "$GITHUB_STEP_SUMMARY"
             else
-              npm install --package-lock-only --ignore-scripts --no-audit --no-fund 2>&1 | tail -n 25 \
+              rm -f package-lock.json
+              npm install --package-lock-only --ignore-scripts --no-audit --no-fund \
+                --before "$(date -u -d "-$COOLDOWN days" +%Y-%m-%d)" 2>&1 | tail -n 25 \
                 | tee -a "$GITHUB_STEP_SUMMARY" || echo "LOCKFILE FAILED in $dir" | tee -a "$GITHUB_STEP_SUMMARY"
             fi
             echo '```' >> "$GITHUB_STEP_SUMMARY"
@@ -159,11 +181,11 @@ jobs:
               echo "- install: FAILED" >> "$GITHUB_STEP_SUMMARY"; failed="$failed $dir:install"; echo "::endgroup::"; continue
             fi
             {
-              echo "- audit (production dependencies):"
+              echo "- audit (every dependency):"
               echo '```'
-              $pm audit --prod 2>&1 | tail -n 30 || true
+              $pm audit 2>&1 | tail -n 60 || true
               echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
+            } | tee -a "$GITHUB_STEP_SUMMARY"
             for script in typecheck build; do
               if node -e 'process.exit((require("./package.json").scripts || {})[process.argv[1]] ? 0 : 1)' "$script"; then
                 if $pm run "$script"; then
