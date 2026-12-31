@@ -69,6 +69,53 @@ jobs:
           set -u
           npm install --global --ignore-scripts pnpm@latest >/dev/null
           PNPM_VERSION="$(cd "$RUNNER_TEMP" && pnpm --version)"
+          # pnpm 11 and later read overrides, patches and build approvals from
+          # pnpm-workspace.yaml only. Left in package.json they are ignored
+          # without a word, and every security floor set there stops applying.
+          cat > "$RUNNER_TEMP/pnpm-settings.cjs" <<'JS'
+          const fs = require("fs");
+          const pkgText = fs.readFileSync("package.json", "utf8");
+          const pkg = JSON.parse(pkgText);
+          let yaml = fs.existsSync("pnpm-workspace.yaml") ? fs.readFileSync("pnpm-workspace.yaml", "utf8") : "";
+          const before = yaml;
+          const q = (value) => JSON.stringify(String(value));
+          const has = (key) => new RegExp("^" + key + ":", "m").test(yaml);
+          const bare = (key) => key.replace(/^['"]|['"]$/g, "");
+          const add = (key, lines) => {
+            if (!lines.length) return;
+            if (has(key)) {
+              const block = yaml.match(new RegExp("^" + key + ":\\n((?:[ \\t]+.*\\n?|\\n)*)", "m"));
+              const present = new Set((block ? block[1] : "").split("\n").map((l) => bare(l.trim().split(/:\s/)[0].replace(/:$/, ""))));
+              const fresh = lines.filter(([name]) => !present.has(name));
+              if (fresh.length) yaml = yaml.replace(new RegExp("^" + key + ":\\n", "m"), key + ":\n" + fresh.map(([n, v]) => "  " + q(n) + ": " + v + "\n").join(""));
+            } else {
+              yaml += (yaml && !yaml.endsWith("\n") ? "\n" : "") + key + ":\n" + lines.map(([n, v]) => "  " + q(n) + ": " + v + "\n").join("");
+            }
+          };
+          const listed = yaml.match(/^onlyBuiltDependencies:\n((?:[ \t]+- .*\n?)+)/m);
+          if (listed) {
+            yaml = yaml.replace(listed[0], "");
+            add("allowBuilds", listed[1].trim().split("\n").map((l) => [bare(l.trim().slice(2).trim()), "true"]));
+          }
+          const settings = pkg.pnpm || {};
+          add("overrides", Object.entries(settings.overrides || {}).map(([n, v]) => [n, q(v)]));
+          add("patchedDependencies", Object.entries(settings.patchedDependencies || {}).map(([n, v]) => [n, q(v)]));
+          add("allowBuilds", [
+            ...(settings.onlyBuiltDependencies || []).map((n) => [n, "true"]),
+            ...(settings.neverBuiltDependencies || []).map((n) => [n, "false"]),
+          ]);
+          for (const key of ["overrides", "patchedDependencies", "onlyBuiltDependencies", "neverBuiltDependencies"]) delete settings[key];
+          if (pkg.pnpm) {
+            if (Object.keys(settings).length) console.log("still in package.json under pnpm (move by hand): " + Object.keys(settings).join(", "));
+            else delete pkg.pnpm;
+            const indent = (pkgText.match(/^[ \t]+(?=")/m) || ["  "])[0];
+            fs.writeFileSync("package.json", JSON.stringify(pkg, null, indent) + (pkgText.endsWith("\n") ? "\n" : ""));
+          }
+          if (yaml !== before) {
+            fs.writeFileSync("pnpm-workspace.yaml", yaml);
+            console.log("pnpm settings now live in pnpm-workspace.yaml");
+          }
+          JS
           root="$PWD"
           {
             echo "## Dependency upgrade"
@@ -87,6 +134,10 @@ jobs:
             ws=""
             if grep -qs '^packages:' pnpm-workspace.yaml || node -e 'process.exit(require("./package.json").workspaces ? 0 : 1)'; then
               ws="--workspaces --root"
+            fi
+            if [ -f pnpm-lock.yaml ] || [ -f pnpm-workspace.yaml ]; then
+              node "$RUNNER_TEMP/pnpm-settings.cjs" | tee -a "$GITHUB_STEP_SUMMARY"
+              git add --intent-to-add pnpm-workspace.yaml 2>/dev/null || true
             fi
             if [ "$TARGET" = "minor" ]; then
               printf '%s\n' \

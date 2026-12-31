@@ -5,3 +5,12 @@ allowBuilds:
   unrs-resolver: true
   esbuild: true
   sharp: true
+
+# Security floors: packages we do not list ourselves whose parents still allow
+# a release with a known advisory. Each stays inside its current major.
+overrides:
+  "postcss@<8.5.23": "^8.5.23"
+  "estree-util-value-to-estree@<3.3.3": "^3.3.3"
+  "minimatch@>=11.0.0 <11.0.25": "^11.0.25"
+  "@isaacs/nonrecursive-glob-match@<1.1.11": "^1.1.11"
+  "uuid@<11.1.1": "^11.1.1"
