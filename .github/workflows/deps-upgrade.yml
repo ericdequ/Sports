@@ -183,7 +183,18 @@ jobs:
             {
               echo "- audit (every dependency):"
               echo '```'
-              $pm audit 2>&1 | tail -n 60 || true
+              $pm audit --json 2>/dev/null | node -e '
+                let raw = ""; process.stdin.on("data", (c) => (raw += c)).on("end", () => {
+                  let report; try { report = JSON.parse(raw); } catch { console.log("audit gave no report"); return; }
+                  const rows = report.advisories
+                    ? Object.values(report.advisories).map((a) => [a.severity, a.module_name, a.vulnerable_versions, "fixed in " + a.patched_versions, (a.findings?.[0]?.paths?.[0] || "").split(">").slice(0, 3).join(">")])
+                    : Object.entries(report.vulnerabilities || {}).map(([name, v]) => [v.severity, name, v.range, v.fixAvailable ? "fix available" : "no fix yet", v.isDirect ? "direct" : "via " + (v.effects?.[0] || "a dependency")]);
+                  const order = ["critical", "high", "moderate", "low", "info"];
+                  rows.sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]) || a[1].localeCompare(b[1]));
+                  const count = {}; for (const r of rows) count[r[0]] = (count[r[0]] || 0) + 1;
+                  console.log("open advisories: " + (rows.length ? order.filter((k) => count[k]).map((k) => count[k] + " " + k).join(", ") : "none"));
+                  for (const r of rows) console.log(r.join(" | "));
+                });' || true
               echo '```'
             } | tee -a "$GITHUB_STEP_SUMMARY"
             for script in typecheck build; do
